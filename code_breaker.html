@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Code Breaker – The Array Heist</title>
+  <style>
+    :root{
+      --bg:#0b1020;
+      --panel:#121a33;
+      --panel-2:#0f1630;
+      --accent:#7dd3fc;
+      --accent-2:#60a5fa;
+      --good:#34d399;
+      --warn:#fbbf24;
+      --bad:#f87171;
+      --text:#e5ecff;
+      --muted:#9fb3ff66;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; font-family:Inter,ui-sans-serif,system-ui,Segoe UI,Roboto,Helvetica,Arial;
+      background: radial-gradient(1200px 800px at 20% -10%, #1a2458 0%, transparent 60%),
+                  radial-gradient(1000px 800px at 120% 120%, #0a1538 0%, transparent 60%),
+                  var(--bg);
+      color:var(--text);
+      letter-spacing:.2px;
+    }
+    .wrap{max-width:1100px;margin:40px auto;padding:0 20px}
+    h1{font-weight:800;letter-spacing:.5px;margin:0 0 6px}
+    p.sub{margin:0 0 22px;color:#c9d3ffcc}
+
+    .app{display:grid;grid-template-columns:1.2fr .8fr;gap:20px}
+    @media (max-width:980px){.app{grid-template-columns:1fr;}}
+
+    .panel{background:linear-gradient(180deg,var(--panel),var(--panel-2));
+           border:1px solid #2a3866; border-radius:16px; padding:18px; box-shadow:0 10px 30px #0006}
+
+    .array-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+    .array-header h2{margin:0;font-size:18px}
+    .legend{display:flex;gap:10px;flex-wrap:wrap}
+    .tag{border:1px solid #33406f;padding:4px 8px;border-radius:999px;font-size:12px;color:#cfe0ff99}
+
+    .array-grid{display:grid;grid-template-columns:repeat(10,1fr);gap:10px}
+    .cell{
+      position:relative; height:72px; border-radius:14px; display:flex; align-items:center; justify-content:center;
+      background:linear-gradient(180deg,#111a3a,#0c1330); border:1px solid #2b3b6b; color:#bcd3ff; font-size:26px; font-weight:700;
+      text-shadow:0 1px 0 #000; transition:transform .25s ease, box-shadow .25s ease, border-color .25s ease;
+      box-shadow:inset 0 0 0 1px #0006, 0 8px 18px #0006;
+    }
+    .cell.empty{color:#6e83c0;border-style:dashed;opacity:.75;font-weight:600}
+
+    .cell.highlight{box-shadow:0 0 0 2px var(--accent) inset, 0 0 22px #7dd3fc55; transform:translateY(-2px)}
+    .cell.good{box-shadow:0 0 0 2px var(--good) inset, 0 0 22px #34d39955}
+    .cell.bad{box-shadow:0 0 0 2px var(--bad) inset, 0 0 22px #f8717155}
+    .cell.scan{animation:scan 900ms ease infinite}
+    @keyframes scan{0%,100%{box-shadow:0 0 0 1px #33406f inset}50%{box-shadow:0 0 0 2px var(--accent) inset, 0 0 14px #7dd3fc55}}
+    .cell.pulse{animation:pulse .6s ease 1}
+    @keyframes pulse{0%{transform:scale(1)}50%{transform:scale(1.06)}100%{transform:scale(1)}}
+    .cell.fade-in{animation:fadeIn .35s ease}
+    @keyframes fadeIn{from{opacity:0; transform:translateY(6px)}to{opacity:1; transform:none}}
+
+    .controls{display:grid;grid-template-columns:1fr;gap:14px}
+    .group{background:#0c1430;border:1px solid #2b3b6b;border-radius:14px;padding:14px}
+    .group h3{margin:0 0 10px;font-size:16px}
+    .row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+    .row2{display:grid;grid-template-columns:1fr 2fr;gap:10px}
+    .row > *, .row2 > *{min-width:0}
+
+    input[type="number"], input[type="text"]{
+      background:#0b1330;border:1px solid #2a3866; border-radius:12px; padding:10px 12px; color:var(--text); font-size:14px; outline:none;
+    }
+    input::placeholder{color:#98a7d9aa}
+
+    .btn{appearance:none;border:none;cursor:pointer;border-radius:12px;padding:10px 12px;font-weight:700;font-size:14px;
+         background:linear-gradient(180deg,#1e2a55,#14204a); color:#e9f2ff; border:1px solid #35519a; box-shadow:0 6px 14px #0006;
+         transition:transform .15s ease, filter .15s ease, box-shadow .2s ease;}
+    .btn:hover{filter:brightness(1.07)}
+    .btn:active{transform:translateY(1px)}
+    .btn.accent{border-color:#3b82f6;background:linear-gradient(180deg,#2b5bb8,#1e3a8a)}
+    .btn.good{border-color:#10b981;background:linear-gradient(180deg,#16a34a,#0f8e3d)}
+    .btn.warn{border-color:#f59e0b;background:linear-gradient(180deg,#d97706,#b45309)}
+    .btn.bad{border-color:#ef4444;background:linear-gradient(180deg,#dc2626,#b91c1c)}
+
+    .status{margin-top:14px;display:flex;gap:10px;flex-wrap:wrap}
+    .toast{background:#0c1430;border:1px solid #2b3b6b;border-left:4px solid var(--accent);padding:10px 12px;border-radius:10px;color:#d9e4ff}
+    .toast.good{border-left-color:var(--good)}
+    .toast.bad{border-left-color:var(--bad)}
+    .toast.warn{border-left-color:var(--warn)}
+
+    .footer{margin-top:18px;display:flex;gap:10px;flex-wrap:wrap}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Code Breaker – The Array Heist</h1>
+    <p class="sub">Practice core array operations visually: <b>Insert</b>, <b>Delete</b>, and <b>Search patterns</b>. Fill the vault’s frame correctly to crack the code.</p>
+
+    <div class="app">
+      <section class="panel">
+        <div class="array-header">
+          <h2>Array (10 cells)</h2>
+          <div class="legend">
+            <span class="tag">Empty = dashed</span>
+            <span class="tag">Scan = glow</span>
+            <span class="tag">Match = green</span>
+          </div>
+        </div>
+        <div id="array" class="array-grid" aria-live="polite" aria-label="visual array"></div>
+        <div class="footer">
+          <button class="btn" id="btnRandom">Random Fill</button>
+          <button class="btn" id="btnClear">Reset</button>
+        </div>
+        <div id="status" class="status" aria-live="assertive"></div>
+      </section>
+
+      <aside class="panel controls">
+        <div class="group">
+          <h3>Insert</h3>
+          <div class="row">
+            <input id="insIndex" type="number" min="0" max="9" placeholder="Index (0-9)" />
+            <input id="insValue" type="number" min="0" max="9" placeholder="Value (0-9)" />
+            <button id="btnInsert" class="btn accent">Insert</button>
+          </div>
+          <small style="color:#c9d3ff99">Shifts elements right from index. Last item drops if full.</small>
+        </div>
+
+        <div class="group">
+          <h3>Delete</h3>
+          <div class="row2">
+            <input id="delIndex" type="number" min="0" max="9" placeholder="Index (0-9)" />
+            <button id="btnDelete" class="btn bad">Delete</button>
+          </div>
+          <small style="color:#c9d3ff99">Removes at index and shifts remaining left.</small>
+        </div>
+
+        <div class="group">
+          <h3>Search Pattern</h3>
+          <div class="row2">
+            <input id="pat" type="text" placeholder="e.g., 2,1,4" />
+            <button id="btnSearch" class="btn good">Search</button>
+          </div>
+          <small style="color:#c9d3ff99">Checks each window for the sequence.</small>
+        </div>
+
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    // ====== State ======
+    const CAPACITY = 10;
+    let arr = Array(CAPACITY).fill(null);
+
+    // ====== Helpers ======
+    const el = (sel) => document.querySelector(sel);
+    const elAll = (sel) => Array.from(document.querySelectorAll(sel));
+
+    function toast(msg, type=''){
+      const s = el('#status');
+      const t = document.createElement('div');
+      t.className = `toast ${type}`;
+      t.textContent = msg;
+      s.prepend(t);
+      setTimeout(()=>{ t.style.opacity = '0'; t.style.transition = 'opacity .4s'; }, 3200);
+      setTimeout(()=>t.remove(), 3600);
+    }
+
+    function render(){
+      const grid = el('#array');
+      grid.innerHTML = '';
+      arr.forEach((v, i) => {
+        const c = document.createElement('div');
+        c.className = 'cell' + (v===null ? ' empty' : '');
+        c.dataset.index = i;
+        c.textContent = v===null ? '—' : v;
+        grid.appendChild(c);
+      });
+    }
+
+    function inBounds(i){ return Number.isInteger(i) && i>=0 && i<CAPACITY; }
+    function isDigit(v){ return Number.isInteger(v) && v>=0 && v<=9; }
+
+    function highlightRange(start, len, cls='highlight'){
+      for(let i=0;i<len;i++){
+        const cell = document.querySelector(`.cell[data-index="${start+i}"]`);
+        if(cell) cell.classList.add(cls);
+      }
+    }
+    function clearHighlights(){ elAll('.cell').forEach(c=>c.classList.remove('scan','highlight','good','bad')); }
+
+    // ====== Operations ======
+    function insertAt(index, value){
+      if(!inBounds(index)) { toast('Index out of bounds (0-9).','bad'); return; }
+      if(!isDigit(value)) { toast('Value must be a digit 0–9.','bad'); return; }
+
+      // Shift right from end down to index
+      for(let i = CAPACITY-1; i>index; i--){
+        arr[i] = arr[i-1];
+      }
+      arr[index] = value;
+      render();
+      clearHighlights();
+      highlightRange(index, 1, 'good');
+      elAll('.cell').forEach(c=>c.classList.add('pulse'));
+      setTimeout(()=>elAll('.cell').forEach(c=>c.classList.remove('pulse')), 650);
+      toast(`Inserted ${value} at index ${index}.`, 'good');
+    }
+
+    function deleteAt(index){
+      if(!inBounds(index)) { toast('Index out of bounds (0-9).','bad'); return; }
+      if(arr[index]===null){ toast('Nothing to delete at that index.','warn'); return; }
+      for(let i=index;i<CAPACITY-1;i++){
+        arr[i] = arr[i+1];
+      }
+      arr[CAPACITY-1] = null;
+      render();
+      clearHighlights();
+      highlightRange(index, 1, 'bad');
+      toast(`Deleted element at index ${index}.`, 'bad');
+    }
+
+    function parsePattern(txt){
+      if(!txt) return null;
+      const parts = txt.split(',').map(s=>s.trim()).filter(s=>s!=='');
+      if(parts.length===0) return null;
+      const nums = parts.map(n=>Number(n));
+      if(nums.some(n=>!Number.isInteger(n) || n<0 || n>9)) return null;
+      return nums;
+    }
+
+    const sleep = (ms)=>new Promise(r=>setTimeout(r, ms));
+
+    async function searchPattern(nums){
+      clearHighlights();
+      const m = nums.length;
+      if(m>CAPACITY){ toast('Pattern longer than array capacity.','bad'); return; }
+      let found = false;
+      for(let start=0; start<=CAPACITY-m; start++){
+        // Visual scan window
+        elAll('.cell').forEach(c=>c.classList.remove('scan'));
+        highlightRange(start, m, 'scan');
+        await sleep(320);
+        // Compare window to pattern
+        let ok = true;
+        for(let k=0;k<m;k++){
+          if(arr[start+k] !== nums[k]) { ok = false; break; }
+        }
+        if(ok){
+          elAll('.cell').forEach(c=>c.classList.remove('scan'));
+          highlightRange(start, m, 'good');
+          toast(`Pattern ${nums.join(',')} found at index ${start}.`, 'good');
+          found = true; break;
+        }
+      }
+      if(!found){ toast(`Pattern ${nums.join(',')} not found.`, 'warn'); }
+    }
+
+    function randomFill(){
+      arr = Array.from({length:CAPACITY},()=> (Math.random()<0.75 ? Math.floor(Math.random()*10) : null));
+      render();
+      toast('Array randomly filled.', '');
+    }
+
+    function reset(){
+      arr = Array(CAPACITY).fill(null);
+      render();
+      clearHighlights();
+      toast('Array reset.','');
+    }
+
+    // ====== Wire UI ======
+    function bind(){
+      el('#btnInsert').addEventListener('click',()=>{
+        const i = Number(el('#insIndex').value);
+        const v = Number(el('#insValue').value);
+        insertAt(i, v);
+      });
+      el('#btnDelete').addEventListener('click',()=>{
+        const i = Number(el('#delIndex').value);
+        deleteAt(i);
+      });
+      el('#btnSearch').addEventListener('click',()=>{
+        const p = parsePattern(el('#pat').value);
+        if(!p){ toast('Enter a valid pattern like 2,1,4 (digits 0–9).','bad'); return; }
+        searchPattern(p);
+      });
+      el('#btnClear').addEventListener('click', reset);
+      el('#btnRandom').addEventListener('click', randomFill);
+    }
+
+    // Init
+    render();
+    bind();
+  </script>
+</body>
+</html>
